@@ -1,0 +1,11 @@
+*.exe
+*.dll
+*.pdb
+*.ico
+*.zip
+*.tmp
+*.dat
+*.lnk
+.vs/
+bin/
+obj/
