@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace DeskPairs {
@@ -23,6 +24,16 @@ namespace DeskPairs {
         long spaceAt=-10000,rightAt=-10000;
         readonly Stopwatch clock=Stopwatch.StartNew();
         bool showExit,overExit;
+        bool keepLayer;
+
+        const int WM_WINDOWPOSCHANGING=0x0046;
+        const uint SWP_NOSIZE=1, SWP_NOMOVE=2, SWP_NOZORDER=4, SWP_SHOWWINDOW=0x40, SWP_HIDEWINDOW=0x80;
+        [StructLayout(LayoutKind.Sequential)]
+        struct WindowPos {
+            public IntPtr hwnd,insertAfter;
+            public int x,y,cx,cy;
+            public uint flags;
+        }
 
         internal static Board CreateBoard(Desktop d,Random random) {
             var size=Screen.PrimaryScreen.WorkingArea.Size;
@@ -73,6 +84,24 @@ namespace DeskPairs {
         }
         protected override CreateParams CreateParams {
             get {var p=base.CreateParams; p.ExStyle|=0x80; return p;}
+        }
+        protected override void OnShown(EventArgs e) {
+            base.OnShown(e);
+            keepLayer=true;
+        }
+        protected override void WndProc(ref Message m) {
+            // Keep normal mouse activation and keyboard focus, but don't raise
+            // the desktop-sized board over apps opened above it after launch.
+            if(keepLayer && m.Msg==WM_WINDOWPOSCHANGING && m.LParam!=IntPtr.Zero) {
+                var pos=(WindowPos)Marshal.PtrToStructure(m.LParam,typeof(WindowPos));
+                const uint stationary=SWP_NOSIZE|SWP_NOMOVE;
+                const uint mask=stationary|SWP_NOZORDER|SWP_SHOWWINDOW|SWP_HIDEWINDOW;
+                if((pos.flags&mask)==stationary) {
+                    pos.flags|=SWP_NOZORDER;
+                    Marshal.StructureToPtr(pos,m.LParam,false);
+                }
+            }
+            base.WndProc(ref m);
         }
         void StartRound() {
             var all=new List<Entry>(desktop.Items);

@@ -178,6 +178,51 @@ class Verify {
    Console.WriteLine("UI interactions passed; desktop items="+desk.Items.Count);
   }
  }
+ [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint command);
+ [DllImport("user32.dll")] static extern IntPtr SetActiveWindow(IntPtr window);
+ static bool StaysAbove(Form cover, Game game, Rectangle original) {
+  if(!cover.Visible || cover.WindowState!=FormWindowState.Normal || cover.Bounds!=original) return false;
+  const uint GW_HWNDPREV=3;
+  IntPtr h=game.Handle;
+  for(int i=0;i<2048 && h!=IntPtr.Zero;i++){
+   h=GetWindow(h,GW_HWNDPREV);
+   if(h==cover.Handle)return true;
+  }
+  return false;
+ }
+ static void Layering(){
+  // Two real top-level windows off screen. No desktop clicks or global key events.
+  using(var desktop=new Desktop())
+  using(var f=new Game(desktop))
+  using(var cover=new Form()){
+   f.Location=new Point(-16000,-16000);
+   f.Show();Pump(40);
+   cover.ShowInTaskbar=false;
+   cover.StartPosition=FormStartPosition.Manual;
+   cover.Bounds=new Rectangle(f.Left+f.Width/2,f.Top+40,f.Width/2-20,f.Height-80);
+   var input=new TextBox();cover.Controls.Add(input);
+   cover.Show();Pump(35);
+   var original=cover.Bounds;
+   var grid=f.Grid;
+   var data=new int[grid.Width,grid.Height];
+   data[0,0]=data[0,1]=1;grid.Restore(data);
+   Check(StaysAbove(cover,f,original),"window over board");
+   for(int i=0;i<2;i++){
+    SetActiveWindow(cover.Handle);input.Focus();Pump(15);
+    Check(input.Focused,"other window receives keys");
+    SetActiveWindow(f.Handle);Pump(15);
+    f.ClickAt(f.Pos(new Point(1,i+1)),MouseButtons.Left);
+    Check(f.Focused && StaysAbove(cover,f,original),"game has focus without covering other window");
+   }
+   Pump(220);
+   Check(grid.State==Phase.Cleared && StaysAbove(cover,f,original),"match below other window");
+   f.Key(Keys.Enter,false);
+   Check(grid.Left>0 && StaysAbove(cover,f,original),"next round below other window");
+   f.Key(Keys.Space,false);f.Key(Keys.Space,false);Pump(20);
+   Check(f.IsDisposed && cover.Visible && cover.Bounds==original,"close without disturbing other window");
+  }
+  Console.WriteLine("Window stacking, keyboard focus, match, next round and exit passed");
+ }
  static string Layout(Game f) {
   var text=new System.Text.StringBuilder();
   for(int x=1;x<=f.Grid.Width;x++)for(int y=1;y<=f.Grid.Height;y++){
@@ -336,7 +381,7 @@ class Verify {
  }
  [STAThread] static int Main() {
   try {
-   Application.EnableVisualStyles(); Paths();Games();UI();Resume();Levels();Menu();
+   Application.EnableVisualStyles(); Paths();Games();UI();Layering();Resume();Levels();Menu();
    Console.WriteLine("PASS "+passed);return 0;
   }catch(Exception ex){Console.WriteLine(ex.ToString());return 1;}
  }

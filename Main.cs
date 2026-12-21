@@ -5,7 +5,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("桌面整理大师")]
 [assembly: AssemblyDescription("桌面图标连连看")]
 [assembly: AssemblyProduct("桌面整理大师")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
 
 namespace DeskPairs {
     static class Program {
